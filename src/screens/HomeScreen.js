@@ -1,8 +1,7 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
-  FlatList,
   TouchableOpacity,
   ScrollView,
   StyleSheet,
@@ -12,180 +11,153 @@ import {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useFocusEffect } from '@react-navigation/native';
 
-import ExerciseCard from '../components/ExerciseCard';
-import StreakBadge from '../components/StreakBadge';
-import QuoteBox from '../components/QuoteBox';
-import defaultExercises from '../data/defaultExercises';
-import colors from '../theme/colors';
+import MoveCard from '../components/ExerciseCard';
+import ConsistencyBadge from '../components/StreakBadge';
+import MotivationCard from '../components/QuoteBox';
+import starterMoves from '../data/defaultExercises';
+import palette from '../theme/colors';
 
-// Keys for AsyncStorage - keeping them as constants so I don't typo them
-const STORAGE_KEY_EXERCISES = 'fitness_tracker_app_exercises';
-const STORAGE_KEY_STREAK = 'fitness_tracker_app_streak';
-const STORAGE_KEY_LAST_WORKOUT = 'fitness_tracker_app_last_workout_date';
+const MOVES_KEY = 'fta_user_moves_v1';
+const STREAK_KEY = 'fta_streak_count_v1';
+const LAST_SESSION_KEY = 'fta_last_session_date_v1';
 
-// The list of category filter buttons at the top
-// 'all' is a special one that shows everything
-const filterTabs = ['all', 'chest', 'back', 'legs', 'shoulders', 'arms', 'core', 'cardio', 'custom'];
+const MUSCLE_GROUPS = ['all', 'chest', 'back', 'legs', 'shoulders', 'arms', 'core', 'cardio', 'custom'];
 
-const HomeScreen = ({ navigation }) => {
-  const [allExercises, setAllExercises] = useState([]);
-  const [activeFilter, setActiveFilter] = useState('all');
-  const [streakCount, setStreakCount] = useState(0);
+const DashboardScreen = ({ navigation }) => {
+  const [moveList, setMoveList] = useState([]);
+  const [selectedGroup, setSelectedGroup] = useState('all');
+  const [currentStreak, setCurrentStreak] = useState(0);
 
-  // load saved exercises from storage (or use defaults on first launch)
-  const loadExercises = async () => {
+  const fetchMoves = async () => {
     try {
-      const saved = await AsyncStorage.getItem(STORAGE_KEY_EXERCISES);
-      if (saved !== null) {
-        setAllExercises(JSON.parse(saved));
+      const stored = await AsyncStorage.getItem(MOVES_KEY);
+      if (stored) {
+        setMoveList(JSON.parse(stored));
       } else {
-        // first time opening the app - save defaults and use them
-        await AsyncStorage.setItem(STORAGE_KEY_EXERCISES, JSON.stringify(defaultExercises));
-        setAllExercises(defaultExercises);
+        await AsyncStorage.setItem(MOVES_KEY, JSON.stringify(starterMoves));
+        setMoveList(starterMoves);
       }
-    } catch (e) {
-      console.log('Problem loading exercises:', e);
-      setAllExercises(defaultExercises);
+    } catch (err) {
+      console.warn('fetchMoves failed:', err);
+      setMoveList(starterMoves);
     }
   };
 
-  const loadStreak = async () => {
+  const fetchStreak = async () => {
     try {
-      const savedStreak = await AsyncStorage.getItem(STORAGE_KEY_STREAK);
-      const lastWorkoutDate = await AsyncStorage.getItem(STORAGE_KEY_LAST_WORKOUT);
+      const savedCount = await AsyncStorage.getItem(STREAK_KEY);
+      const lastSession = await AsyncStorage.getItem(LAST_SESSION_KEY);
+      if (!savedCount) { setCurrentStreak(0); return; }
 
-      if (!savedStreak) {
-        setStreakCount(0);
-        return;
-      }
+      const todayStr = new Date().toDateString();
+      const yestStr = new Date(Date.now() - 86400000).toDateString();
+      const streakAlive = lastSession === todayStr || lastSession === yestStr;
 
-      // check if the user worked out yesterday to keep streak alive
-      // if more than 1 day ago, reset the streak
-      const today = new Date().toDateString();
-      const yesterday = new Date(Date.now() - 86400000).toDateString();
-
-      if (lastWorkoutDate === today || lastWorkoutDate === yesterday) {
-        setStreakCount(parseInt(savedStreak));
+      if (streakAlive) {
+        setCurrentStreak(parseInt(savedCount, 10));
       } else {
-        // streak broke - reset it
-        await AsyncStorage.setItem(STORAGE_KEY_STREAK, '0');
-        setStreakCount(0);
+        await AsyncStorage.setItem(STREAK_KEY, '0');
+        setCurrentStreak(0);
       }
-    } catch (e) {
-      console.log('Streak load error:', e);
+    } catch (err) {
+      console.warn('fetchStreak failed:', err);
     }
   };
 
-  // useFocusEffect runs every time this screen comes into focus (not just mount)
-  // This is important - if user adds an exercise and comes back, we want fresh data
   useFocusEffect(
     useCallback(() => {
-      loadExercises();
-      loadStreak();
+      fetchMoves();
+      fetchStreak();
     }, [])
   );
 
-  // filter the exercise list based on the active tab
-  const filteredList = activeFilter === 'all'
-    ? allExercises
-    : allExercises.filter(ex => ex.category === activeFilter);
+  const visibleMoves = selectedGroup === 'all'
+    ? moveList
+    : moveList.filter((m) => m.category === selectedGroup);
 
-  const goToDetail = (exercise) => {
-    navigation.navigate('ExerciseDetail', { exerciseId: exercise.id });
-  };
-
-  const goToAddForm = () => {
-    navigation.navigate('AddExercise');
-  };
+  const openMoveDetail = (move) => navigation.navigate('ExerciseDetail', { exerciseId: move.id });
+  const openAddForm = () => navigation.navigate('AddExercise');
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle="light-content" backgroundColor={colors.background} />
+    <SafeAreaView style={sheet.root}>
+      <StatusBar barStyle="light-content" backgroundColor={palette.bg} />
 
-      {/* Fixed header with title and streak */}
-      <View style={styles.header}>
+      <View style={sheet.topBar}>
         <View>
-          <Text style={styles.appTitle}>FitnessTrackerApp 💪</Text>
-          <Text style={styles.headerSub}>Let's get moving</Text>
+          <Text style={sheet.brandTitle}>FitTrack 💪</Text>
+          <Text style={sheet.brandSub}>Time to get moving</Text>
         </View>
-        <StreakBadge streakDays={streakCount} />
+        <ConsistencyBadge streakDays={currentStreak} />
       </View>
 
       <ScrollView
-        style={styles.scrollArea}
+        style={sheet.body}
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={sheet.bodyInner}
       >
-        {/* Quote section */}
-        <QuoteBox />
+        <MotivationCard />
 
-        {/* Category filter tabs */}
-        <Text style={styles.sectionHeading}>Exercises</Text>
+        <Text style={sheet.sectionTitle}>My Exercises</Text>
+
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          style={styles.tabScroll}
-          contentContainerStyle={styles.tabRow}
+          style={sheet.chipScroll}
+          contentContainerStyle={sheet.chipRow}
         >
-          {filterTabs.map((tab) => {
-            const isActive = tab === activeFilter;
-            const tabColor = tab === 'all' ? colors.accent : (colors.categoryColors[tab] || colors.accent);
+          {MUSCLE_GROUPS.map((grp) => {
+            const active = grp === selectedGroup;
+            const chipClr = grp === 'all' ? palette.brand : (palette.groupColors[grp] ?? palette.brand);
             return (
               <TouchableOpacity
-                key={tab}
+                key={grp}
                 style={[
-                  styles.filterTab,
-                  isActive && { backgroundColor: tabColor + '33', borderColor: tabColor }
+                  sheet.chip,
+                  active && { backgroundColor: chipClr + '30', borderColor: chipClr },
                 ]}
-                onPress={() => setActiveFilter(tab)}
+                onPress={() => setSelectedGroup(grp)}
                 activeOpacity={0.7}
               >
-                <Text style={[
-                  styles.filterTabText,
-                  isActive && { color: tabColor, fontWeight: '700' }
-                ]}>
-                  {tab === 'all' ? 'All' : tab.charAt(0).toUpperCase() + tab.slice(1)}
+                <Text style={[sheet.chipText, active && { color: chipClr, fontWeight: '700' }]}>
+                  {grp === 'all' ? 'All' : grp[0].toUpperCase() + grp.slice(1)}
                 </Text>
               </TouchableOpacity>
             );
           })}
         </ScrollView>
 
-        {/* Exercise list */}
-        {filteredList.length === 0 ? (
-          <View style={styles.emptyState}>
-            <Text style={styles.emptyEmoji}>🤔</Text>
-            <Text style={styles.emptyText}>Nothing here yet.</Text>
-            <Text style={styles.emptySubText}>Add a custom exercise below!</Text>
+        {visibleMoves.length === 0 ? (
+          <View style={sheet.emptyBox}>
+            <Text style={sheet.emptyIcon}>🤔</Text>
+            <Text style={sheet.emptyHeading}>Nothing here yet</Text>
+            <Text style={sheet.emptyHint}>Tap + to add your first move!</Text>
           </View>
         ) : (
-          filteredList.map((exercise) => (
-            <ExerciseCard
-              key={exercise.id}
-              exercise={exercise}
-              onPress={() => goToDetail(exercise)}
+          visibleMoves.map((move) => (
+            <MoveCard
+              key={move.id}
+              exercise={move}
+              onPress={() => openMoveDetail(move)}
             />
           ))
         )}
 
-        {/* Bottom padding so FAB doesn't overlap last card */}
         <View style={{ height: 90 }} />
       </ScrollView>
 
-      {/* Floating add button */}
-      <TouchableOpacity style={styles.fab} onPress={goToAddForm} activeOpacity={0.85}>
-        <Text style={styles.fabText}>+</Text>
+      <TouchableOpacity style={sheet.addBtn} onPress={openAddForm} activeOpacity={0.85}>
+        <Text style={sheet.addBtnText}>+</Text>
       </TouchableOpacity>
     </SafeAreaView>
   );
 };
 
-const styles = StyleSheet.create({
-  safeArea: {
+const sheet = StyleSheet.create({
+  root: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: palette.bg,
   },
-  header: {
+  topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -193,87 +165,82 @@ const styles = StyleSheet.create({
     paddingTop: 16,
     paddingBottom: 12,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: palette.divider,
   },
-  appTitle: {
-    color: colors.textPrimary,
+  brandTitle: {
+    color: palette.textBright,
     fontSize: 24,
     fontWeight: '800',
   },
-  headerSub: {
-    color: colors.textMuted,
+  brandSub: {
+    color: palette.textFaint,
     fontSize: 13,
     marginTop: 2,
   },
-  scrollArea: {
-    flex: 1,
-  },
-  scrollContent: {
+  body: { flex: 1 },
+  bodyInner: {
     paddingHorizontal: 20,
     paddingTop: 16,
   },
-  sectionHeading: {
-    color: colors.textPrimary,
+  sectionTitle: {
+    color: palette.textBright,
     fontSize: 18,
     fontWeight: '700',
     marginTop: 8,
     marginBottom: 12,
   },
-  tabScroll: {
+  chipScroll: {
     marginHorizontal: -20,
     marginBottom: 16,
   },
-  tabRow: {
+  chipRow: {
     paddingHorizontal: 20,
     gap: 8,
   },
-  filterTab: {
+  chip: {
     paddingHorizontal: 14,
     paddingVertical: 7,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: palette.divider,
+    backgroundColor: palette.card,
   },
-  filterTabText: {
-    color: colors.textSecondary,
+  chipText: {
+    color: palette.textDim,
     fontSize: 13,
   },
-  emptyState: {
+  emptyBox: {
     alignItems: 'center',
     marginTop: 40,
   },
-  emptyEmoji: {
-    fontSize: 40,
-    marginBottom: 10,
-  },
-  emptyText: {
-    color: colors.textSecondary,
+  emptyIcon: { fontSize: 40, marginBottom: 10 },
+  emptyHeading: {
+    color: palette.textDim,
     fontSize: 16,
     fontWeight: '600',
   },
-  emptySubText: {
-    color: colors.textMuted,
+  emptyHint: {
+    color: palette.textFaint,
     fontSize: 13,
     marginTop: 4,
   },
-  fab: {
+  addBtn: {
     position: 'absolute',
     bottom: 28,
     right: 24,
     width: 58,
     height: 58,
     borderRadius: 29,
-    backgroundColor: colors.accent,
+    backgroundColor: palette.brand,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: colors.accent,
+    shadowColor: palette.brand,
     shadowOpacity: 0.5,
     shadowRadius: 10,
     shadowOffset: { width: 0, height: 4 },
     elevation: 8,
   },
-  fabText: {
+  addBtnText: {
     color: '#fff',
     fontSize: 28,
     fontWeight: '300',
@@ -281,4 +248,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default HomeScreen;
+export default DashboardScreen;

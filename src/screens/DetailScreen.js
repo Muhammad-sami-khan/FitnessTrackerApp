@@ -9,201 +9,177 @@ import {
   Alert,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import colors from '../theme/colors';
+import palette from '../theme/colors';
 
-const STORAGE_KEY_EXERCISES = 'fitness_tracker_app_exercises';
-const STORAGE_KEY_STREAK = 'fitness_tracker_app_streak';
-const STORAGE_KEY_LAST_WORKOUT = 'fitness_tracker_app_last_workout_date';
+const MOVES_KEY = 'fta_user_moves_v1';
+const STREAK_KEY = 'fta_streak_count_v1';
+const LAST_SESSION_KEY = 'fta_last_session_date_v1';
 
-// Map category to a simple emoji (just a visual thing I added myself)
-const categoryEmojis = {
-  chest: '🫁', back: '🦅', legs: '🦵',
-  shoulders: '🏔️', arms: '💪', core: '⚡',
-  cardio: '❤️', custom: '⭐',
+const groupIconMap = {
+  chest: '🫁',
+  back: '🦅',
+  legs: '🦵',
+  shoulders: '🏔️',
+  arms: '💪',
+  core: '⚡',
+  cardio: '❤️',
+  custom: '⭐',
 };
 
-// Shows full details for a single exercise.
-// The exerciseId is passed via route params from HomeScreen.
-// When "Log It" is pressed, it saves the updated timesLogged and updates streak.
-
-const DetailScreen = ({ route, navigation }) => {
+const MoveDetailScreen = ({ route, navigation }) => {
   const { exerciseId } = route.params;
-  const [exercise, setExercise] = useState(null);
-  const [justLogged, setJustLogged] = useState(false);
+  const [currentMove, setCurrentMove] = useState(null);
+  const [sessionLogged, setSessionLogged] = useState(false);
 
-  useEffect(() => {
-    loadThisExercise();
-  }, []);
+  useEffect(() => { loadMoveById(); }, []);
 
-  const loadThisExercise = async () => {
+  const loadMoveById = async () => {
     try {
-      const raw = await AsyncStorage.getItem(STORAGE_KEY_EXERCISES);
+      const raw = await AsyncStorage.getItem(MOVES_KEY);
       if (!raw) return;
-      const list = JSON.parse(raw);
-      const found = list.find(ex => ex.id === exerciseId);
-      setExercise(found || null);
-    } catch (e) {
-      console.log('Could not load exercise details:', e);
+      const allMoves = JSON.parse(raw);
+      const target = allMoves.find((m) => m.id === exerciseId);
+      setCurrentMove(target ?? null);
+    } catch (err) {
+      console.warn('loadMoveById error:', err);
     }
   };
 
-  // when user taps log - increment timesLogged and handle streak
-  const handleLogExercise = async () => {
+  const recordSession = async () => {
     try {
-      const raw = await AsyncStorage.getItem(STORAGE_KEY_EXERCISES);
-      const list = JSON.parse(raw);
-      const updated = list.map(ex => {
-        if (ex.id === exerciseId) {
-          return { ...ex, timesLogged: ex.timesLogged + 1 };
-        }
-        return ex;
-      });
+      const raw = await AsyncStorage.getItem(MOVES_KEY);
+      const allMoves = JSON.parse(raw);
+      const refreshed = allMoves.map((m) =>
+        m.id === exerciseId ? { ...m, timesLogged: m.timesLogged + 1 } : m
+      );
+      await AsyncStorage.setItem(MOVES_KEY, JSON.stringify(refreshed));
 
-      await AsyncStorage.setItem(STORAGE_KEY_EXERCISES, JSON.stringify(updated));
+      const todayStr = new Date().toDateString();
+      const prevSession = await AsyncStorage.getItem(LAST_SESSION_KEY);
+      const prevStreakRaw = await AsyncStorage.getItem(STREAK_KEY);
+      const prevStreak = prevStreakRaw ? parseInt(prevStreakRaw, 10) : 0;
 
-      // update streak logic
-      const today = new Date().toDateString();
-      const lastDay = await AsyncStorage.getItem(STORAGE_KEY_LAST_WORKOUT);
-      const currentStreakStr = await AsyncStorage.getItem(STORAGE_KEY_STREAK);
-      const currentStreak = currentStreakStr ? parseInt(currentStreakStr) : 0;
-
-      if (lastDay !== today) {
-        // new day - increment streak
-        const newStreak = currentStreak + 1;
-        await AsyncStorage.setItem(STORAGE_KEY_STREAK, String(newStreak));
-        await AsyncStorage.setItem(STORAGE_KEY_LAST_WORKOUT, today);
+      if (prevSession !== todayStr) {
+        await AsyncStorage.setItem(STREAK_KEY, String(prevStreak + 1));
+        await AsyncStorage.setItem(LAST_SESSION_KEY, todayStr);
       }
-      // if same day, don't double count the streak
 
-      setJustLogged(true);
-
-      // figure out the updated exercise to re-render
-      const fresh = updated.find(ex => ex.id === exerciseId);
-      setExercise(fresh);
-
-      // show a little success message
-      setTimeout(() => setJustLogged(false), 2500);
-
-    } catch (e) {
-      Alert.alert('Oops', 'Something went wrong saving your log. Try again.');
-      console.log('Log exercise error:', e);
+      setSessionLogged(true);
+      const updatedMove = refreshed.find((m) => m.id === exerciseId);
+      setCurrentMove(updatedMove);
+      setTimeout(() => setSessionLogged(false), 2500);
+    } catch (err) {
+      Alert.alert('Error', 'Could not record this session. Try again.');
+      console.warn('recordSession error:', err);
     }
   };
 
-  if (!exercise) {
+  if (!currentMove) {
     return (
-      <SafeAreaView style={styles.safeArea}>
-        <Text style={{ color: colors.textSecondary, textAlign: 'center', marginTop: 60 }}>
+      <SafeAreaView style={sheet.root}>
+        <Text style={{ color: palette.textDim, textAlign: 'center', marginTop: 60 }}>
           Loading...
         </Text>
       </SafeAreaView>
     );
   }
 
-  const categoryColor = colors.categoryColors[exercise.category] || colors.categoryColors.custom;
-  const emoji = categoryEmojis[exercise.category] || '💪';
+  const accentClr = palette.groupColors[currentMove.category] ?? palette.groupColors.custom;
+  const groupIcon = groupIconMap[currentMove.category] ?? '💪';
 
-  const getWorkoutLine = () => {
-    if (exercise.duration) return `${exercise.sets} sets × ${exercise.duration} seconds`;
-    return `${exercise.sets} sets × ${exercise.reps} reps`;
+  const formatSetsLine = () => {
+    if (currentMove.duration) return `${currentMove.sets} sets × ${currentMove.duration} sec`;
+    return `${currentMove.sets} sets × ${currentMove.reps} reps`;
   };
 
-  const getPumpText = () => {
-    if (exercise.pumpLevel === 1) return 'Beginner friendly';
-    if (exercise.pumpLevel === 2) return 'Moderate intensity';
-    return '🔥 High intensity';
+  const intensityLabel = () => {
+    switch (currentMove.pumpLevel) {
+      case 1: return 'Entry-level friendly';
+      case 2: return 'Intermediate challenge';
+      default: return '🔥 Advanced — push through';
+    }
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      {/* Custom back button in header */}
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-          <Text style={styles.backBtnText}>← Back</Text>
+    <SafeAreaView style={sheet.root}>
+      <View style={sheet.navBar}>
+        <TouchableOpacity onPress={() => navigation.goBack()}>
+          <Text style={sheet.backLink}>← Back</Text>
         </TouchableOpacity>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={sheet.content} showsVerticalScrollIndicator={false}>
 
-        {/* Big emoji + title banner */}
-        <View style={[styles.heroBanner, { borderBottomColor: categoryColor }]}>
-          <Text style={styles.heroEmoji}>{emoji}</Text>
+        <View style={[sheet.banner, { borderBottomColor: accentClr }]}>
+          <Text style={sheet.bannerIcon}>{groupIcon}</Text>
           <View style={{ flex: 1 }}>
-            <Text style={[styles.heroCategory, { color: categoryColor }]}>
-              {exercise.category.toUpperCase()}
+            <Text style={[sheet.categoryLabel, { color: accentClr }]}>
+              {currentMove.category.toUpperCase()}
             </Text>
-            <Text style={styles.heroName}>{exercise.name}</Text>
+            <Text style={sheet.moveName}>{currentMove.name}</Text>
           </View>
         </View>
 
-        {/* Stats row */}
-        <View style={styles.statsRow}>
-          <View style={styles.statBox}>
-            <Text style={[styles.statValue, { color: categoryColor }]}>{exercise.sets}</Text>
-            <Text style={styles.statLabel}>Sets</Text>
+        <View style={sheet.statsPanel}>
+          <View style={sheet.statCell}>
+            <Text style={[sheet.statNum, { color: accentClr }]}>{currentMove.sets}</Text>
+            <Text style={sheet.statCaption}>Sets</Text>
           </View>
-          <View style={[styles.statBox, styles.statBoxBordered]}>
-            <Text style={[styles.statValue, { color: categoryColor }]}>
-              {exercise.reps || `${exercise.duration}s`}
+          <View style={[sheet.statCell, sheet.statCellMiddle]}>
+            <Text style={[sheet.statNum, { color: accentClr }]}>
+              {currentMove.reps ?? `${currentMove.duration}s`}
             </Text>
-            <Text style={styles.statLabel}>{exercise.reps ? 'Reps' : 'Duration'}</Text>
+            <Text style={sheet.statCaption}>{currentMove.reps ? 'Reps' : 'Duration'}</Text>
           </View>
-          <View style={styles.statBox}>
-            <Text style={[styles.statValue, { color: categoryColor }]}>
-              {'●'.repeat(exercise.pumpLevel) + '○'.repeat(3 - exercise.pumpLevel)}
+          <View style={sheet.statCell}>
+            <Text style={[sheet.statNum, { color: accentClr }]}>
+              {'●'.repeat(currentMove.pumpLevel)}{'○'.repeat(3 - currentMove.pumpLevel)}
             </Text>
-            <Text style={styles.statLabel}>Pump Level</Text>
+            <Text style={sheet.statCaption}>Intensity</Text>
           </View>
         </View>
 
-        {/* Pump level explainer */}
-        <Text style={[styles.pumpLevelText, { color: categoryColor }]}>
-          {getPumpText()}
-        </Text>
+        <Text style={[sheet.intensityTag, { color: accentClr }]}>{intensityLabel()}</Text>
 
-        {/* Description */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>About this exercise</Text>
-          <Text style={styles.descText}>{exercise.desc}</Text>
+        <View style={sheet.infoBlock}>
+          <Text style={sheet.infoHeading}>How to do it</Text>
+          <Text style={sheet.infoBody}>{currentMove.desc}</Text>
         </View>
 
-        {/* Tip box */}
-        <View style={[styles.tipBox, { borderColor: categoryColor + '55' }]}>
-          <Text style={[styles.tipTitle, { color: categoryColor }]}>💡 Coach Tip</Text>
-          <Text style={styles.tipText}>{exercise.tips}</Text>
+        <View style={[sheet.tipPanel, { borderColor: accentClr + '55' }]}>
+          <Text style={[sheet.tipHeading, { color: accentClr }]}>💡 Trainer Note</Text>
+          <Text style={sheet.tipBody}>{currentMove.tips}</Text>
         </View>
 
-        {/* Equipment needed */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Equipment</Text>
-          <Text style={styles.descText}>
-            {exercise.equipment === 'none' ? '✅ No equipment needed' : `🏋️ ${exercise.equipment}`}
+        <View style={sheet.infoBlock}>
+          <Text style={sheet.infoHeading}>Gear Required</Text>
+          <Text style={sheet.infoBody}>
+            {currentMove.equipment === 'none'
+              ? '✅ No equipment needed'
+              : `🏋️ ${currentMove.equipment}`}
           </Text>
         </View>
 
-        {/* Times logged */}
-        {exercise.timesLogged > 0 && (
-          <Text style={styles.loggedInfo}>
-            You've done this {exercise.timesLogged} time{exercise.timesLogged !== 1 ? 's' : ''}!
-            {exercise.timesLogged >= 3 ? ' ⚡ Pro status unlocked' : ''}
+        {currentMove.timesLogged > 0 && (
+          <Text style={sheet.logHistory}>
+            Completed {currentMove.timesLogged} time{currentMove.timesLogged !== 1 ? 's' : ''}
+            {currentMove.timesLogged >= 3 ? ' — ⚡ Pro status earned!' : ''}
           </Text>
         )}
 
-        {/* Success flash message */}
-        {justLogged && (
-          <View style={styles.successFlash}>
-            <Text style={styles.successFlashText}>✅ Exercise logged! Keep it up!</Text>
+        {sessionLogged && (
+          <View style={sheet.flashBanner}>
+            <Text style={sheet.flashText}>✅ Session logged — great work!</Text>
           </View>
         )}
 
-        {/* Log It button */}
         <TouchableOpacity
-          style={[styles.logBtn, { backgroundColor: categoryColor }]}
-          onPress={handleLogExercise}
+          style={[sheet.logButton, { backgroundColor: accentClr }]}
+          onPress={recordSession}
           activeOpacity={0.8}
         >
-          <Text style={styles.logBtnText}>
-            {justLogged ? '✓ Logged!' : 'Log This Exercise'}
+          <Text style={sheet.logButtonText}>
+            {sessionLogged ? '✓ Logged!' : 'Mark as Done'}
           </Text>
         </TouchableOpacity>
 
@@ -213,29 +189,24 @@ const DetailScreen = ({ route, navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  topBar: {
+const sheet = StyleSheet.create({
+  root: { flex: 1, backgroundColor: palette.bg },
+  navBar: {
     paddingHorizontal: 20,
     paddingTop: 12,
     paddingBottom: 8,
   },
-  backBtn: {
-    alignSelf: 'flex-start',
-  },
-  backBtnText: {
-    color: colors.accentLight,
+  backLink: {
+    color: palette.brandSoft,
     fontSize: 16,
     fontWeight: '600',
+    alignSelf: 'flex-start',
   },
   content: {
     paddingHorizontal: 20,
     paddingBottom: 20,
   },
-  heroBanner: {
+  banner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 16,
@@ -243,111 +214,107 @@ const styles = StyleSheet.create({
     borderBottomWidth: 2,
     marginBottom: 20,
   },
-  heroEmoji: {
-    fontSize: 52,
-  },
-  heroCategory: {
+  bannerIcon: { fontSize: 52 },
+  categoryLabel: {
     fontSize: 11,
     fontWeight: '800',
     letterSpacing: 1.5,
     marginBottom: 4,
   },
-  heroName: {
-    color: colors.textPrimary,
+  moveName: {
+    color: palette.textBright,
     fontSize: 26,
     fontWeight: '800',
   },
-  statsRow: {
+  statsPanel: {
     flexDirection: 'row',
-    backgroundColor: colors.surface,
+    backgroundColor: palette.card,
     borderRadius: 14,
     overflow: 'hidden',
     marginBottom: 8,
   },
-  statBox: {
+  statCell: {
     flex: 1,
     alignItems: 'center',
     paddingVertical: 16,
   },
-  statBoxBordered: {
+  statCellMiddle: {
     borderLeftWidth: 1,
     borderRightWidth: 1,
-    borderColor: colors.border,
+    borderColor: palette.divider,
   },
-  statValue: {
+  statNum: {
     fontSize: 18,
     fontWeight: '800',
     marginBottom: 4,
   },
-  statLabel: {
-    color: colors.textMuted,
+  statCaption: {
+    color: palette.textFaint,
     fontSize: 11,
     letterSpacing: 0.5,
   },
-  pumpLevelText: {
+  intensityTag: {
     fontSize: 12,
     fontWeight: '600',
     marginBottom: 20,
     textAlign: 'center',
   },
-  section: {
-    marginBottom: 20,
-  },
-  sectionTitle: {
-    color: colors.textSecondary,
+  infoBlock: { marginBottom: 20 },
+  infoHeading: {
+    color: palette.textDim,
     fontSize: 13,
     fontWeight: '700',
     letterSpacing: 0.5,
     marginBottom: 8,
     textTransform: 'uppercase',
   },
-  descText: {
-    color: colors.textPrimary,
+  infoBody: {
+    color: palette.textBright,
     fontSize: 15,
     lineHeight: 23,
   },
-  tipBox: {
-    backgroundColor: colors.surface,
+  tipPanel: {
+    backgroundColor: palette.card,
     borderRadius: 12,
     padding: 16,
     borderWidth: 1,
     marginBottom: 20,
   },
-  tipTitle: {
+  tipHeading: {
     fontSize: 13,
     fontWeight: '700',
     marginBottom: 6,
   },
-  tipText: {
-    color: colors.textSecondary,
+  tipBody: {
+    color: palette.textDim,
     fontSize: 14,
     lineHeight: 21,
   },
-  loggedInfo: {
-    color: colors.success,
+  logHistory: {
+    color: palette.ok,
     textAlign: 'center',
     fontSize: 13,
     marginBottom: 12,
   },
-  successFlash: {
-    backgroundColor: colors.success + '22',
+  flashBanner: {
+    backgroundColor: palette.ok + '22',
     borderRadius: 10,
     padding: 12,
     marginBottom: 12,
     alignItems: 'center',
   },
-  successFlashText: {
-    color: colors.success,
+  flashText: {
+    color: palette.ok,
     fontWeight: '600',
     fontSize: 14,
   },
-  logBtn: {
+  logButton: {
     borderRadius: 14,
     paddingVertical: 16,
     alignItems: 'center',
     marginTop: 8,
   },
-  logBtnText: {
+  logButtonText: {
     color: '#fff',
     fontSize: 16,
     fontWeight: '800',
@@ -355,4 +322,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default DetailScreen;
+export default MoveDetailScreen;

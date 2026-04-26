@@ -12,274 +12,230 @@ import {
   Platform,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import colors from '../theme/colors';
+import palette from '../theme/colors';
 
-const STORAGE_KEY_EXERCISES = 'fitness_tracker_app_exercises';
+const MOVES_KEY = 'fta_user_moves_v1';
+const GROUP_OPTIONS = ['chest', 'back', 'legs', 'shoulders', 'arms', 'core', 'cardio', 'custom'];
 
-const categoryOptions = ['chest', 'back', 'legs', 'shoulders', 'arms', 'core', 'cardio', 'custom'];
+const generateMoveId = () => `usr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`;
 
-// Simple unique ID generator - not using uuid library to keep deps minimal
-const makeId = () => 'custom_' + Date.now().toString(36);
+const CreateMoveScreen = ({ navigation }) => {
+  const [title, setTitle] = useState('');
+  const [pickedGroup, setPickedGroup] = useState('custom');
+  const [numSets, setNumSets] = useState('3');
+  const [numReps, setNumReps] = useState('');
+  const [numSecs, setNumSecs] = useState('');
+  const [trackMode, setTrackMode] = useState('reps');
+  const [about, setAbout] = useState('');
+  const [hint, setHint] = useState('');
+  const [gear, setGear] = useState('');
+  const [intensity, setIntensity] = useState(1);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
 
-// Form screen to add a custom exercise.
-// I kept the form simple - just the fields that actually matter.
-// Validation checks run before saving so garbage data doesn't sneak in.
-
-const AddExerciseScreen = ({ navigation }) => {
-  const [exerciseName, setExerciseName] = useState('');
-  const [chosenCategory, setChosenCategory] = useState('custom');
-  const [setsInput, setSetsInput] = useState('3');
-  const [repsInput, setRepsInput] = useState('');
-  const [durationInput, setDurationInput] = useState('');
-  const [repOrTime, setRepOrTime] = useState('reps');   // toggle between reps vs duration
-  const [descInput, setDescInput] = useState('');
-  const [tipsInput, setTipsInput] = useState('');
-  const [equipInput, setEquipInput] = useState('');
-  const [chosenPumpLevel, setChosenPumpLevel] = useState(1);
-  const [formErrors, setFormErrors] = useState({});
-  const [saving, setSaving] = useState(false);
-
-  const validateForm = () => {
-    const errors = {};
-
-    if (!exerciseName.trim()) {
-      errors.name = 'Give your exercise a name';
-    }
-    if (!setsInput || isNaN(setsInput) || parseInt(setsInput) < 1) {
-      errors.sets = 'Enter a valid number of sets';
-    }
-    if (repOrTime === 'reps' && !repsInput.trim()) {
-      errors.reps = 'Enter reps (e.g. 10 or 8-12)';
-    }
-    if (repOrTime === 'duration' && (!durationInput || isNaN(durationInput))) {
-      errors.duration = 'Enter duration in seconds';
-    }
-    if (!descInput.trim() || descInput.trim().length < 15) {
-      errors.desc = 'Add a short description (at least 15 characters)';
-    }
-
-    setFormErrors(errors);
-    return Object.keys(errors).length === 0;
+  const runValidation = () => {
+    const errs = {};
+    if (!title.trim()) errs.title = 'Name your exercise';
+    if (!numSets || isNaN(numSets) || parseInt(numSets, 10) < 1) errs.sets = 'Enter a valid sets count';
+    if (trackMode === 'reps' && !numReps.trim()) errs.reps = 'Enter reps (e.g. 12 or 8–12)';
+    if (trackMode === 'time' && (!numSecs || isNaN(numSecs))) errs.secs = 'Enter time in seconds';
+    if (!about.trim() || about.trim().length < 15) errs.about = 'Write at least 15 characters';
+    setFieldErrors(errs);
+    return Object.keys(errs).length === 0;
   };
 
-  const saveExercise = async () => {
-    if (!validateForm()) return;
+  const handleSave = async () => {
+    if (!runValidation()) return;
+    setSubmitting(true);
 
-    setSaving(true);
-
-    const newExercise = {
-      id: makeId(),
-      name: exerciseName.trim(),
-      category: chosenCategory,
-      pumpLevel: chosenPumpLevel,
-      sets: parseInt(setsInput),
-      reps: repOrTime === 'reps' ? repsInput.trim() : null,
-      duration: repOrTime === 'duration' ? parseInt(durationInput) : null,
-      desc: descInput.trim(),
-      tips: tipsInput.trim() || 'Focus on form over speed.',
-      equipment: equipInput.trim() || 'none',
+    const newMove = {
+      id: generateMoveId(),
+      name: title.trim(),
+      category: pickedGroup,
+      pumpLevel: intensity,
+      sets: parseInt(numSets, 10),
+      reps: trackMode === 'reps' ? numReps.trim() : null,
+      duration: trackMode === 'time' ? parseInt(numSecs, 10) : null,
+      desc: about.trim(),
+      tips: hint.trim() || 'Stay consistent and focus on controlled movement.',
+      equipment: gear.trim() || 'none',
       timesLogged: 0,
     };
 
     try {
-      const existing = await AsyncStorage.getItem(STORAGE_KEY_EXERCISES);
-      const list = existing ? JSON.parse(existing) : [];
-      list.push(newExercise);
-      await AsyncStorage.setItem(STORAGE_KEY_EXERCISES, JSON.stringify(list));
-
-      setSaving(false);
+      const existing = await AsyncStorage.getItem(MOVES_KEY);
+      const parsed = existing ? JSON.parse(existing) : [];
+      parsed.push(newMove);
+      await AsyncStorage.setItem(MOVES_KEY, JSON.stringify(parsed));
+      setSubmitting(false);
       Alert.alert(
-        '✅ Exercise Added!',
-        `"${newExercise.name}" is now in your list.`,
-        [{ text: 'Nice!', onPress: () => navigation.goBack() }]
+        '✅ Added!',
+        `"${newMove.name}" is ready in your list.`,
+        [{ text: 'Awesome!', onPress: () => navigation.goBack() }]
       );
-    } catch (e) {
-      setSaving(false);
-      Alert.alert('Error', 'Could not save the exercise. Try again.');
-      console.log('Save error:', e);
+    } catch (err) {
+      setSubmitting(false);
+      Alert.alert('Save Failed', 'Something went wrong. Please try again.');
+      console.warn('handleSave error:', err);
     }
   };
 
-  // helper to render a field error message
-  const FieldError = ({ fieldKey }) =>
-    formErrors[fieldKey]
-      ? <Text style={styles.errorText}>{formErrors[fieldKey]}</Text>
+  const InlineError = ({ field }) =>
+    fieldErrors[field]
+      ? <Text style={sheet.errMsg}>{fieldErrors[field]}</Text>
       : null;
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <KeyboardAvoidingView
-        style={{ flex: 1 }}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        {/* Header */}
-        <View style={styles.topBar}>
-          <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
-            <Text style={styles.backBtnText}>← Cancel</Text>
+    <SafeAreaView style={sheet.root}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+
+        <View style={sheet.topBar}>
+          <TouchableOpacity onPress={() => navigation.goBack()}>
+            <Text style={sheet.cancelLink}>← Cancel</Text>
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>New Exercise</Text>
+          <Text style={sheet.screenTitle}>New Move</Text>
           <View style={{ width: 70 }} />
         </View>
 
-        <ScrollView
-          contentContainerStyle={styles.formContent}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* Exercise name */}
-          <Text style={styles.fieldLabel}>Exercise Name *</Text>
-          <TextInput
-            style={[styles.textInput, formErrors.name && styles.inputError]}
-            placeholder="e.g. Romanian Deadlift"
-            placeholderTextColor={colors.textMuted}
-            value={exerciseName}
-            onChangeText={setExerciseName}
-          />
-          <FieldError fieldKey="name" />
+        <ScrollView contentContainerStyle={sheet.form} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
 
-          {/* Category picker */}
-          <Text style={styles.fieldLabel}>Category *</Text>
-          <View style={styles.categoryGrid}>
-            {categoryOptions.map((cat) => {
-              const catColor = colors.categoryColors[cat];
-              const picked = chosenCategory === cat;
+          <Text style={sheet.fieldName}>Exercise Name *</Text>
+          <TextInput
+            style={[sheet.input, fieldErrors.title && sheet.inputInvalid]}
+            placeholder="e.g. Incline Dumbbell Press"
+            placeholderTextColor={palette.textFaint}
+            value={title}
+            onChangeText={setTitle}
+          />
+          <InlineError field="title" />
+
+          <Text style={sheet.fieldName}>Muscle Group *</Text>
+          <View style={sheet.groupGrid}>
+            {GROUP_OPTIONS.map((grp) => {
+              const grpClr = palette.groupColors[grp];
+              const chosen = pickedGroup === grp;
               return (
                 <TouchableOpacity
-                  key={cat}
-                  style={[
-                    styles.catBtn,
-                    picked && { backgroundColor: catColor + '33', borderColor: catColor }
-                  ]}
-                  onPress={() => setChosenCategory(cat)}
+                  key={grp}
+                  style={[sheet.groupChip, chosen && { backgroundColor: grpClr + '30', borderColor: grpClr }]}
+                  onPress={() => setPickedGroup(grp)}
                   activeOpacity={0.7}
                 >
-                  <View style={[styles.catDot, { backgroundColor: catColor }]} />
-                  <Text style={[styles.catBtnText, picked && { color: catColor, fontWeight: '700' }]}>
-                    {cat.charAt(0).toUpperCase() + cat.slice(1)}
+                  <View style={[sheet.groupDot, { backgroundColor: grpClr }]} />
+                  <Text style={[sheet.groupChipText, chosen && { color: grpClr, fontWeight: '700' }]}>
+                    {grp[0].toUpperCase() + grp.slice(1)}
                   </Text>
                 </TouchableOpacity>
               );
             })}
           </View>
 
-          {/* Pump Level */}
-          <Text style={styles.fieldLabel}>Pump Level *</Text>
-          <View style={styles.pumpRow}>
+          <Text style={sheet.fieldName}>Intensity Level *</Text>
+          <View style={sheet.intensityRow}>
             {[1, 2, 3].map((lvl) => (
               <TouchableOpacity
                 key={lvl}
-                style={[styles.pumpBtn, chosenPumpLevel === lvl && styles.pumpBtnActive]}
-                onPress={() => setChosenPumpLevel(lvl)}
+                style={[sheet.lvlBtn, intensity === lvl && sheet.lvlBtnOn]}
+                onPress={() => setIntensity(lvl)}
               >
-                <Text style={[styles.pumpBtnText, chosenPumpLevel === lvl && styles.pumpBtnTextActive]}>
-                  {lvl === 1 ? '🟢 Beginner' : lvl === 2 ? '🟡 Moderate' : '🔴 Intense'}
+                <Text style={[sheet.lvlBtnText, intensity === lvl && sheet.lvlBtnTextOn]}>
+                  {lvl === 1 ? '🟢 Light' : lvl === 2 ? '🟡 Medium' : '🔴 Hard'}
                 </Text>
               </TouchableOpacity>
             ))}
           </View>
 
-          {/* Sets */}
-          <Text style={styles.fieldLabel}>Sets *</Text>
+          <Text style={sheet.fieldName}>Sets *</Text>
           <TextInput
-            style={[styles.textInput, styles.shortInput, formErrors.sets && styles.inputError]}
+            style={[sheet.input, sheet.inputNarrow, fieldErrors.sets && sheet.inputInvalid]}
             placeholder="3"
-            placeholderTextColor={colors.textMuted}
+            placeholderTextColor={palette.textFaint}
             keyboardType="numeric"
-            value={setsInput}
-            onChangeText={setSetsInput}
+            value={numSets}
+            onChangeText={setNumSets}
           />
-          <FieldError fieldKey="sets" />
+          <InlineError field="sets" />
 
-          {/* Reps or Duration toggle */}
-          <Text style={styles.fieldLabel}>Type</Text>
-          <View style={styles.toggleRow}>
-            <TouchableOpacity
-              style={[styles.toggleBtn, repOrTime === 'reps' && styles.toggleBtnActive]}
-              onPress={() => setRepOrTime('reps')}
-            >
-              <Text style={[styles.toggleText, repOrTime === 'reps' && styles.toggleTextActive]}>
-                Reps
-              </Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.toggleBtn, repOrTime === 'duration' && styles.toggleBtnActive]}
-              onPress={() => setRepOrTime('duration')}
-            >
-              <Text style={[styles.toggleText, repOrTime === 'duration' && styles.toggleTextActive]}>
-                Duration (sec)
-              </Text>
-            </TouchableOpacity>
+          <Text style={sheet.fieldName}>Tracking Mode</Text>
+          <View style={sheet.modeToggle}>
+            {['reps', 'time'].map((mode) => (
+              <TouchableOpacity
+                key={mode}
+                style={[sheet.modeBtn, trackMode === mode && sheet.modeBtnOn]}
+                onPress={() => setTrackMode(mode)}
+              >
+                <Text style={[sheet.modeBtnText, trackMode === mode && sheet.modeBtnTextOn]}>
+                  {mode === 'reps' ? 'Reps' : 'Timed (sec)'}
+                </Text>
+              </TouchableOpacity>
+            ))}
           </View>
 
-          {repOrTime === 'reps' ? (
+          {trackMode === 'reps' ? (
             <>
               <TextInput
-                style={[styles.textInput, styles.shortInput, formErrors.reps && styles.inputError]}
-                placeholder="e.g. 10 or 8-12"
-                placeholderTextColor={colors.textMuted}
-                value={repsInput}
-                onChangeText={setRepsInput}
+                style={[sheet.input, sheet.inputNarrow, fieldErrors.reps && sheet.inputInvalid]}
+                placeholder="e.g. 12 or 8–12"
+                placeholderTextColor={palette.textFaint}
+                value={numReps}
+                onChangeText={setNumReps}
               />
-              <FieldError fieldKey="reps" />
+              <InlineError field="reps" />
             </>
           ) : (
             <>
               <TextInput
-                style={[styles.textInput, styles.shortInput, formErrors.duration && styles.inputError]}
-                placeholder="e.g. 45"
-                placeholderTextColor={colors.textMuted}
+                style={[sheet.input, sheet.inputNarrow, fieldErrors.secs && sheet.inputInvalid]}
+                placeholder="e.g. 30"
+                placeholderTextColor={palette.textFaint}
                 keyboardType="numeric"
-                value={durationInput}
-                onChangeText={setDurationInput}
+                value={numSecs}
+                onChangeText={setNumSecs}
               />
-              <FieldError fieldKey="duration" />
+              <InlineError field="secs" />
             </>
           )}
 
-          {/* Description */}
-          <Text style={styles.fieldLabel}>Description *</Text>
+          <Text style={sheet.fieldName}>How to Perform *</Text>
           <TextInput
-            style={[styles.textInput, styles.multilineInput, formErrors.desc && styles.inputError]}
-            placeholder="How do you do this exercise? Any form cues?"
-            placeholderTextColor={colors.textMuted}
+            style={[sheet.input, sheet.inputTall, fieldErrors.about && sheet.inputInvalid]}
+            placeholder="Describe the movement and any key form points..."
+            placeholderTextColor={palette.textFaint}
             multiline
             numberOfLines={4}
-            value={descInput}
-            onChangeText={setDescInput}
+            value={about}
+            onChangeText={setAbout}
           />
-          <FieldError fieldKey="desc" />
+          <InlineError field="about" />
 
-          {/* Tips (optional) */}
-          <Text style={styles.fieldLabel}>Coach Tip  <Text style={styles.optionalTag}>(optional)</Text></Text>
+          <Text style={sheet.fieldName}>Trainer Tip  <Text style={sheet.optNote}>(optional)</Text></Text>
           <TextInput
-            style={[styles.textInput, styles.multilineInput]}
-            placeholder="Any extra tip for this move?"
-            placeholderTextColor={colors.textMuted}
+            style={[sheet.input, sheet.inputTall]}
+            placeholder="Any quick advice for this movement?"
+            placeholderTextColor={palette.textFaint}
             multiline
             numberOfLines={2}
-            value={tipsInput}
-            onChangeText={setTipsInput}
+            value={hint}
+            onChangeText={setHint}
           />
 
-          {/* Equipment */}
-          <Text style={styles.fieldLabel}>Equipment  <Text style={styles.optionalTag}>(optional)</Text></Text>
+          <Text style={sheet.fieldName}>Equipment  <Text style={sheet.optNote}>(optional)</Text></Text>
           <TextInput
-            style={styles.textInput}
-            placeholder="e.g. dumbbells, barbell, or leave blank for none"
-            placeholderTextColor={colors.textMuted}
-            value={equipInput}
-            onChangeText={setEquipInput}
+            style={sheet.input}
+            placeholder="e.g. resistance band, dumbbell, or blank for none"
+            placeholderTextColor={palette.textFaint}
+            value={gear}
+            onChangeText={setGear}
           />
 
-          {/* Save button */}
           <TouchableOpacity
-            style={[styles.saveBtn, saving && { opacity: 0.6 }]}
-            onPress={saveExercise}
-            disabled={saving}
+            style={[sheet.saveBtn, submitting && { opacity: 0.55 }]}
+            onPress={handleSave}
+            disabled={submitting}
             activeOpacity={0.8}
           >
-            <Text style={styles.saveBtnText}>
-              {saving ? 'Saving...' : '+ Add to My List'}
+            <Text style={sheet.saveBtnText}>
+              {submitting ? 'Saving…' : '+ Save Move'}
             </Text>
           </TouchableOpacity>
 
@@ -290,11 +246,8 @@ const AddExerciseScreen = ({ navigation }) => {
   );
 };
 
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
+const sheet = StyleSheet.create({
+  root: { flex: 1, backgroundColor: palette.bg },
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -302,68 +255,63 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 14,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: palette.divider,
   },
-  backBtn: {},
-  backBtnText: {
-    color: colors.accentLight,
+  cancelLink: {
+    color: palette.brandSoft,
     fontSize: 15,
     fontWeight: '600',
   },
-  headerTitle: {
-    color: colors.textPrimary,
+  screenTitle: {
+    color: palette.textBright,
     fontSize: 17,
     fontWeight: '700',
   },
-  formContent: {
+  form: {
     paddingHorizontal: 20,
     paddingTop: 20,
   },
-  fieldLabel: {
-    color: colors.textSecondary,
+  fieldName: {
+    color: palette.textDim,
     fontSize: 13,
     fontWeight: '600',
     marginBottom: 8,
     marginTop: 16,
     letterSpacing: 0.4,
   },
-  optionalTag: {
-    color: colors.textMuted,
+  optNote: {
+    color: palette.textFaint,
     fontWeight: '400',
     fontSize: 12,
   },
-  textInput: {
-    backgroundColor: colors.surface,
+  input: {
+    backgroundColor: palette.card,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: palette.divider,
     paddingHorizontal: 14,
     paddingVertical: 12,
-    color: colors.textPrimary,
+    color: palette.textBright,
     fontSize: 15,
   },
-  shortInput: {
-    width: 130,
-  },
-  multilineInput: {
+  inputNarrow: { width: 130 },
+  inputTall: {
     height: 90,
     textAlignVertical: 'top',
     paddingTop: 12,
   },
-  inputError: {
-    borderColor: colors.danger,
-  },
-  errorText: {
-    color: colors.danger,
+  inputInvalid: { borderColor: palette.alert },
+  errMsg: {
+    color: palette.alert,
     fontSize: 12,
     marginTop: 4,
   },
-  categoryGrid: {
+  groupGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 8,
   },
-  catBtn: {
+  groupChip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
@@ -371,71 +319,69 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    borderColor: palette.divider,
+    backgroundColor: palette.card,
   },
-  catDot: {
+  groupDot: {
     width: 8,
     height: 8,
     borderRadius: 4,
   },
-  catBtnText: {
-    color: colors.textSecondary,
+  groupChipText: {
+    color: palette.textDim,
     fontSize: 13,
   },
-  pumpRow: {
+  intensityRow: {
     flexDirection: 'row',
     gap: 8,
   },
-  pumpBtn: {
+  lvlBtn: {
     flex: 1,
     paddingVertical: 9,
     borderRadius: 10,
-    backgroundColor: colors.surface,
+    backgroundColor: palette.card,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: palette.divider,
     alignItems: 'center',
   },
-  pumpBtnActive: {
-    borderColor: colors.accent,
-    backgroundColor: colors.accent + '22',
+  lvlBtnOn: {
+    borderColor: palette.brand,
+    backgroundColor: palette.brand + '22',
   },
-  pumpBtnText: {
-    color: colors.textMuted,
+  lvlBtnText: {
+    color: palette.textFaint,
     fontSize: 12,
   },
-  pumpBtnTextActive: {
-    color: colors.accentLight,
+  lvlBtnTextOn: {
+    color: palette.brandSoft,
     fontWeight: '700',
   },
-  toggleRow: {
+  modeToggle: {
     flexDirection: 'row',
-    backgroundColor: colors.surface,
+    backgroundColor: palette.card,
     borderRadius: 10,
     overflow: 'hidden',
     marginBottom: 10,
     borderWidth: 1,
-    borderColor: colors.border,
+    borderColor: palette.divider,
   },
-  toggleBtn: {
+  modeBtn: {
     flex: 1,
     paddingVertical: 10,
     alignItems: 'center',
   },
-  toggleBtnActive: {
-    backgroundColor: colors.accent,
-  },
-  toggleText: {
-    color: colors.textSecondary,
+  modeBtnOn: { backgroundColor: palette.brand },
+  modeBtnText: {
+    color: palette.textDim,
     fontSize: 13,
     fontWeight: '500',
   },
-  toggleTextActive: {
+  modeBtnTextOn: {
     color: '#fff',
     fontWeight: '700',
   },
   saveBtn: {
-    backgroundColor: colors.accent,
+    backgroundColor: palette.brand,
     borderRadius: 14,
     paddingVertical: 16,
     alignItems: 'center',
@@ -449,4 +395,4 @@ const styles = StyleSheet.create({
   },
 });
 
-export default AddExerciseScreen;
+export default CreateMoveScreen;

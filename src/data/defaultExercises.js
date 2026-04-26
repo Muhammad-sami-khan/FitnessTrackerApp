@@ -1,120 +1,122 @@
-// Starting exercises for the app - I picked a mix of gym classics
-// and bodyweight stuff so it works for people without equipment too.
-// Each exercise has a "pumpLevel" instead of boring "difficulty" - feels more gym-like.
-
-const defaultExercises = [
+const starterMoves = [
   {
-    id: 'ex_001',
+    id: 'mv_a1',
     name: 'Push-Up',
     category: 'chest',
-    pumpLevel: 1,          // 1 = beginner, 2 = moderate, 3 = fire
+    pumpLevel: 1,
     sets: 3,
     reps: '12-15',
-    duration: null,        // null means it's reps-based, not time-based
-    desc: 'The classic upper body move. Keep your back flat and don\'t let your hips sag. ' +
-          'If your wrists hurt, try making fists instead.',
-    tips: 'Squeeze your chest at the top for an extra second.',
+    duration: null,
+    desc: 'Begin in a high plank position with hands shoulder-width apart. ' +
+      'Lower your chest until it nearly touches the ground, keeping your elbows at roughly 45 degrees. ' +
+      'Press back up in one smooth motion. Avoid letting your lower back sag.',
+    tips: 'Slow the descent to 3 counts — that is where real chest strength is built.',
     equipment: 'none',
-    timesLogged: 0,        // tracks how many times user has done this
+    timesLogged: 0,
   },
   {
-    id: 'ex_002',
+    id: 'mv_a2',
     name: 'Pull-Up',
     category: 'back',
     pumpLevel: 3,
     sets: 3,
     reps: '6-10',
     duration: null,
-    desc: 'The king of back exercises. If you can\'t do a full one yet, ' +
-          'jump up and lower yourself slowly - that\'s called a negative rep.',
-    tips: 'Lead with your chest, not your chin.',
+    desc: 'Grip the bar with palms facing away, hands slightly wider than shoulders. ' +
+      'Pull yourself up until your chin clears the bar, then lower with control. ' +
+      'Beginners can try jumping to the top position and lowering slowly.',
+    tips: 'Think about pulling your elbows toward your hips rather than just pulling up.',
     equipment: 'pull-up bar',
     timesLogged: 0,
   },
   {
-    id: 'ex_003',
+    id: 'mv_a3',
     name: 'Squat',
     category: 'legs',
     pumpLevel: 2,
     sets: 4,
     reps: '10-12',
     duration: null,
-    desc: 'Goes much deeper than just quads - your glutes, hamstrings, and core ' +
-          'all fire up. Go to at least parallel with the floor.',
-    tips: 'Push your knees out, not inward. Weight in your heels.',
+    desc: 'Stand with feet roughly hip-width apart and toes turned out slightly. ' +
+      'Sit back and down like you are lowering onto a chair, keeping your chest tall. ' +
+      'Drive through your whole foot to return to standing.',
+    tips: 'Record yourself from the side once — most people are surprised how shallow their squat actually is.',
     equipment: 'none',
     timesLogged: 0,
   },
   {
-    id: 'ex_004',
+    id: 'mv_a4',
     name: 'Plank',
     category: 'core',
     pumpLevel: 1,
     sets: 3,
     reps: null,
-    duration: 45,          // 45 seconds
-    desc: 'Simple but brutal if you really squeeze everything. ' +
-          'Most people forget to clench their glutes and that makes a big difference.',
-    tips: 'Don\'t hold your breath. Breathe steadily.',
+    duration: 45,
+    desc: 'Forearms on the ground, elbows below shoulders, body in a straight line head to heel. ' +
+      'The challenge is keeping everything tight at once: abs, glutes, and quads all engaged.',
+    tips: 'Pick a spot on the floor to stare at — it stops your hips from drifting.',
     equipment: 'none',
     timesLogged: 0,
   },
   {
-    id: 'ex_005',
+    id: 'mv_a5',
     name: 'Shoulder Press',
     category: 'shoulders',
     pumpLevel: 2,
     sets: 3,
     reps: '8-10',
     duration: null,
-    desc: 'Can be done seated or standing. Standing is harder because you need ' +
-          'core stability too. Keep your ribs down - don\'t flare them.',
-    tips: 'Don\'t lock out your elbows at the top.',
+    desc: 'Hold dumbbells at ear height, palms forward. Press straight overhead until arms are nearly extended, ' +
+      'then bring them back down with control. Standing version challenges your balance and core more.',
+    tips: 'Exhale on the press, inhale on the way down — rhythm matters.',
     equipment: 'dumbbells',
     timesLogged: 0,
   },
   {
-    id: 'ex_006',
+    id: 'mv_a6',
     name: 'Bicep Curl',
     category: 'arms',
     pumpLevel: 1,
     sets: 3,
     reps: '10-12',
     duration: null,
-    desc: 'People think it\'s just curling up and down, but the real work is the ' +
-          'slow lowering part. Take 3 seconds to bring it down.',
-    tips: 'Don\'t swing your back. Pin your elbows to your sides.',
+    desc: 'Hold a dumbbell in each hand, arms fully extended at your sides. ' +
+      'Curl both weights toward your shoulders without letting your elbows drift forward. ' +
+      'The lowering phase — when your arms extend back down — is half the exercise.',
+    tips: 'Squeeze hard at the top for one second before releasing.',
     equipment: 'dumbbells',
     timesLogged: 0,
   },
   {
-    id: 'ex_007',
+    id: 'mv_a7',
     name: 'Burpee',
     category: 'cardio',
     pumpLevel: 3,
     sets: 3,
     reps: '10',
     duration: null,
-    desc: 'Everyone hates them. They work everything. Jump, drop to push-up, ' +
-          'jump back up, repeat. No rest in between reps.',
-    tips: 'Land softly from the jump. Don\'t thud your knees.',
+    desc: 'From standing, drop your hands to the floor, kick your feet back into a push-up position, ' +
+      'perform one push-up, jump your feet back in, then explode upward into a jump. ' +
+      'There is no break between steps — that is the whole point.',
+    tips: 'Control the landing with bent knees to protect your joints.',
     equipment: 'none',
     timesLogged: 0,
   },
   {
-    id: 'ex_008',
+    id: 'mv_a8',
     name: 'Deadlift',
     category: 'back',
     pumpLevel: 3,
     sets: 3,
     reps: '5-8',
     duration: null,
-    desc: 'One of the most complete strength exercises there is. Hinge at the hips, ' +
-          'not the lower back. Keep the bar close to your body throughout.',
-    tips: 'Breath in before you pull, brace your core like you\'re about to get punched.',
+    desc: 'Stand with the bar over your mid-foot, grip just outside your legs. ' +
+      'Hinge at the hip to grab the bar, set your back flat, then drive the floor away rather than pulling up. ' +
+      'The bar should stay close to your body the entire way up.',
+    tips: 'Take a big breath before each rep and hold it through the hardest part of the lift.',
     equipment: 'barbell',
     timesLogged: 0,
   },
 ];
 
-export default defaultExercises;
+export default starterMoves;
