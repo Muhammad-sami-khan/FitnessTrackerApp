@@ -1,114 +1,113 @@
 # FitnessTrackerApp
 
-A personal fitness tracker app built with **Expo React Native** as a university assignment project.
+A mobile fitness tracking application developed using **React Native (Expo)**.
 
 ---
 
-## What it does
+## Overview
 
-FitQuest lets you browse exercises, read how to do them properly, log your workouts, and track a daily streak. You can also add your own custom exercises to the list.
+FitTrack is designed to help you browse workout routines, read form instructions, log your sessions, and maintain a daily consistency streak. Users can also define their own custom exercises and track them alongside the default ones.
 
-The app has three main screens:
+The application is structured into three primary views:
 
-| Screen | What it does |
+| View | Purpose |
 |---|---|
-| **Home** | Lists all exercises with category filters and shows a motivational quote + streak counter |
-| **Exercise Detail** | Shows full info about one exercise, lets you log it as done |
-| **Add Exercise** | Form to add a custom exercise to your personal list |
+| **Dashboard** | Displays all available exercises with muscle-group filters, a dynamic consistency streak counter, and a daily motivational quote. |
+| **Move Detail** | Provides comprehensive information about a specific exercise and allows you to mark it as completed. |
+| **Create Move** | A form to generate custom exercises and add them to your tracking list. |
 
 ---
 
-## Features I added myself
+## Custom Features
 
-- **Streak Flame** — tracks how many consecutive days you've worked out. The flame emoji and color change based on streak length (yellow → orange → red).
-- **Pump Level** — instead of a generic "difficulty" label, exercises show 1-3 dots with the category color.
-- **⚡ Pro Badge** — automatically appears on an exercise card once you've logged it 3+ times.
-- **Motivational Quotes** — fetches from `zenquotes.io` on load, with offline fallback quotes if there's no internet.
-- **Category Color System** — each muscle category (chest, back, legs, etc.) has its own accent color used throughout the cards and detail screen.
-- **Reps or Duration Toggle** — the add form supports both reps-based and time-based exercises.
+- **Consistency Badge** — Monitors your consecutive active days. The fire emoji and border color adapt based on your streak length (yellow → orange → red).
+- **Intensity Rating** — Replaces generic difficulty text with visual dots (1-3) colored according to the muscle group's specific theme.
+- **⚡ Pro Status** — An automatic badge earned after completing and logging a specific exercise 3 or more times.
+- **Daily Fuel** — Retrieves random inspirational quotes from `zenquotes.io` on startup, with built-in fallback options if the network is unavailable.
+- **Muscle Group Palette** — Every category (e.g., chest, back, legs) is assigned a unique accent color applied to cards, buttons, and badges.
+- **Flexible Tracking** — The creation form accommodates both repetition-based and time-based (duration) exercises.
 
 ---
 
-## How to run it
+## Installation & Setup
 
 ```bash
-# 1. Install dependencies
+# 1. Install required packages
 npm install
 
-# 2. Start the Expo dev server
+# 2. Launch the Expo development server
 npm start
 
-# 3. Scan the QR code with Expo Go on your phone
-#    OR press 'a' for Android emulator, 'i' for iOS simulator
+# 3. Open with Expo Go on your physical device via QR code
+#    OR use 'a' for Android emulator, 'i' for iOS simulator
 ```
 
-### Requirements
-- Node.js 18+
+### Prerequisites
+- Node.js version 18 or higher
 - Expo CLI (`npm install -g expo-cli`)
-- Expo Go app on your phone (from Play Store / App Store)
+- Expo Go installed on your smartphone (available on Play Store / App Store)
 
 ---
 
-## Project structure
+## Architecture & Layout
 
 ```
-FitQuest/
-├── App.js                          ← navigation setup (Stack Navigator)
-├── app.json                        ← Expo config (name, icon, splash)
+FitTrack/
+├── App.js                          ← Global navigation routing (Stack)
+├── app.json                        ← Expo application configuration
 ├── package.json
 ├── babel.config.js
 │
 └── src/
     ├── screens/
-    │   ├── HomeScreen.js           ← exercise list, filters, streak, quote
-    │   ├── DetailScreen.js         ← exercise info + log button
-    │   └── AddExerciseScreen.js    ← custom exercise form
+    │   ├── HomeScreen.js           ← Main dashboard, filters, streak, quotes
+    │   ├── DetailScreen.js         ← Detailed move info + logging action
+    │   └── AddExerciseScreen.js    ← Custom exercise input form
     │
     ├── components/
-    │   ├── ExerciseCard.js         ← reusable card with pump dots + pro badge
-    │   ├── StreakBadge.js          ← flame counter that changes color
-    │   └── QuoteBox.js             ← API quote fetcher with fallback
+    │   ├── ExerciseCard.js         ← Reusable UI card with intensity dots
+    │   ├── StreakBadge.js          ← Dynamic streak counter badge
+    │   └── QuoteBox.js             ← Quote fetcher with offline fallbacks
     │
     ├── data/
-    │   └── defaultExercises.js     ← 8 starter exercises loaded on first launch
+    │   └── defaultExercises.js     ← Pre-loaded starter movements
     │
     └── theme/
-        └── colors.js               ← all colors in one place (dark theme)
+        └── colors.js               ← Centralized dark-mode color tokens
 ```
 
 ---
 
-## Libraries used
+## Dependencies
 
-| Library | Why |
+| Package | Usage |
 |---|---|
-| `@react-navigation/native` + `@react-navigation/stack` | Screen-to-screen navigation |
-| `@react-native-async-storage/async-storage` | Saving exercises and streak locally on device |
-| `expo-linear-gradient` | (Available for gradient UI if needed) |
-| `expo-status-bar` | Control status bar appearance |
+| `@react-navigation/native` / `stack` | Screen transitions and routing |
+| `@react-native-async-storage/async-storage` | Local device persistence for exercises and streaks |
+| `expo-status-bar` | Management of device status bar theme |
 
 ---
 
-## Data persistence
+## Local Storage Mechanism
 
-The app uses **AsyncStorage** to save data on the device. No backend or login needed. On first launch, it loads the default exercises from `defaultExercises.js`. After that, all changes are saved and loaded from storage.
+The application relies entirely on **AsyncStorage** for data persistence, requiring no backend or authentication. Upon initial load, it populates the database using `defaultExercises.js`. Subsequent updates are read from and written to local storage.
 
-Three storage keys are used:
-- `fitquest_exercises` — the full exercise list (including any custom ones)
-- `fitquest_streak` — the current streak count  
-- `fitquest_last_workout_date` — used to determine whether the streak continues or resets
-
----
-
-## Known limitations / future ideas
-
-- Could add an image picker so custom exercises have a photo
-- Stats/history screen showing which exercises were done on which day
-- Could replace AsyncStorage with SQLite for larger datasets
-- Push notification reminder for the daily workout
+Active storage keys:
+- `fta_user_moves_v1` — Contains the complete list of exercises (defaults + user-created).
+- `fta_streak_count_v1` — Holds the current consecutive day count.
+- `fta_last_session_date_v1` — Records the date of the last logged session to manage streak logic.
 
 ---
 
-## Assignment notes
+## Future Enhancements
 
-Built with Expo SDK 51. Tested on Android via Expo Go. The motivational quote feature requires an internet connection; it falls back to hardcoded quotes offline.
+- Image upload support for custom user exercises.
+- A historical calendar view to visualize past workout sessions.
+- Database migration to SQLite for better performance with large datasets.
+- Local push notifications to encourage daily engagement.
+
+---
+
+## Development Notes
+
+Constructed with Expo SDK 51 and validated on Android devices using Expo Go. The daily quote widget requires an active internet connection but gracefully falls back to local data if offline.
