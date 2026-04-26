@@ -1,4 +1,4 @@
-# FitQuest 💪
+# FitnessTrackerApp
 
 A personal fitness tracker app built with **Expo React Native** as a university assignment project.
 
